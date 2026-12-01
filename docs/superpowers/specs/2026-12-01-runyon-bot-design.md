@@ -1,7 +1,7 @@
 # Runyon Bot — Design
 
 Date: 2026-12-01
-Status: awaiting owner approval (builder check done; owner's answers folded in)
+Status: **approved by the owner 2026-12-01** (with the length-hint change)
 
 ## Intent
 
@@ -11,14 +11,14 @@ The owner will write with the finished model on their own PC.
 
 ## Goals
 
-- Given a premise, produce a full-length story (about 3,500–7,000 words, like the source stories) with:
+- Given a premise, produce a complete story. **The default target is about 3,500 words** (Runyon's short end, like "Earthquake"): approachable to read, with room for the twist. The model follows a length hint in the prompt (it trains on stories from about 3,500 to 6,800 words). Every story has:
   - first-person narration in the present tense, by a narrator who is a **bystander** to the action
   - no contractions, in narration or dialogue
   - Broadway slang of Runyon's era, and his guys and dolls
   - Runyon-style nicknames (Harry the Horse, Nicely-Nicely, Dave the Dude), not ordinary names
   - mock-formal politeness in the dialogue ("more than somewhat," "I will be greatly obliged")
   - an ending with an ironic twist
-- An optional length hint in the prompt, for the occasional shorter piece.
+- **Length hints (owner's decision):** every prompt carries one ("about N words"). Prompts default to "about 3,500 words" at inference.
 - The finished model runs locally on the owner's PC.
 
 ## Deadline, budget, and what "good enough" means (owner's decisions)
@@ -113,7 +113,8 @@ How the 45 stories become training examples:
 
 - Claude drafts one premise per story: 1–3 sentences, in plain modern English, in the form a user would type it. It should describe the setup and main characters, but **not give away the twist**. The model has to learn to invent the twist, and the owner's real prompts won't contain one.
 - Store them in `data/premises.jsonl` (`story_id`, `title`, `premise`). The owner edits this file directly.
-- Some premises (about a third) also carry a length hint such as "about 4,000 words," using the real story's word count rounded, so that hints work at inference time.
+- **Every** premise carries a length hint, "about N words," with N being the real story's word count rounded to the nearest 100 (owner's decision), so the model reliably follows hints. Training still uses the full stories. Scene examples also carry their real word count (Claude's call), giving the model more practice at matching length.
+- Evaluation measures how closely the hint is followed: word count compared with the hint, target within ±20%.
 
 ### 3. Scene and continuation examples
 
@@ -145,12 +146,12 @@ How the 45 stories become training examples:
 
 - Merge the LoRA into the base and convert to **GGUF**: Q5_K_M as the default, plus Q8_0 for best quality (88 GB of RAM handles either easily). Unsloth's GGUF export or llama.cpp's conversion script both work.
 - Run in **LM Studio** (Vulkan, using the 890M) or llama.cpp's `llama-cli`/`llama-server`. Context of at least 12k. Use the same system prompt as in training.
-- Estimated speed: about 8–15 tokens per second, so a full story takes roughly 10–15 minutes. Not measured yet.
-- Provide a short usage guide (`docs/running-locally.md`): which file to download from the private HF repo, the LM Studio settings (system prompt, temperature about 0.8, repeat penalty about 1.1, max tokens about 10k), and a sample prompt.
+- Estimated speed: about 8–15 tokens per second, so a default 3,500-word story (about 4,700 tokens) takes roughly 5–10 minutes. Not measured yet.
+- Provide a short usage guide (`docs/running-locally.md`): which file to download from the private HF repo, the LM Studio settings (system prompt, temperature about 0.8, repeat penalty about 1.1, max tokens about 7k for the default length, or more for a longer hint), and a sample prompt ending in "about 3,500 words."
 
 ### 7. Evaluation
 
-- **A test set of 6 fresh premises** that don't match any real story (cut from about 10 for the deadline). Claude drafts them, and the owner can swap in their own.
+- **A test set of 6 fresh premises** that don't match any real story (cut from about 10 for the deadline), **each with the hint "about 3,500 words."** Claude drafts them, and the owner can swap in their own.
 - **Automatic checks** (`eval/check_style.py`) on each generated story:
   - contractions: count, target 0
   - past-tense narration: share of past-tense verbs **in narration outside quotation marks** (spaCy tags), compared with the real stories' baseline
