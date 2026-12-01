@@ -105,6 +105,9 @@ def main(argv: list[str] | None = None) -> None:
             for e in rows:
                 f.write(json.dumps({"kind": e["kind"], "story_id": e["story_id"], "messages": e["messages"]},
                                    ensure_ascii=False) + "\n")
+    test_premises = Path("eval/test_premises.jsonl")  # read by notebooks/generate_export.ipynb
+    if test_premises.exists():
+        (out / test_premises.name).write_text(test_premises.read_text(encoding="utf-8"), encoding="utf-8")
     if a.kaggle_user:
         (out / "dataset-metadata.json").write_text(json.dumps(kaggle_metadata(a.kaggle_user), indent=2),
                                                    encoding="utf-8")
