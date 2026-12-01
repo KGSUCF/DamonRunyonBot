@@ -90,6 +90,9 @@ def test_elisions(src, expected):
     ("in Georgie White's 'Scandals' as long", 'in Georgie White\'s "Scandals" as long'),
     ("think of how 'Oh, Promise Me' goes, when", 'think of how "Oh, Promise Me" goes, when'),
     ("'Dear Joe' (or Tony), 'please call.'", '"Dear Joe" (or Tony), "please call."'),
+    ("to his customers, 'Stacker Lee' being a ditty", 'to his customers, "Stacker Lee" being a ditty'),
+    ("announces, 'Mister Herbert Bayard Swope' in an extra", 'announces, "Mister Herbert Bayard Swope" in an extra'),
+    ("'Well,' he says, 'the boys' hats are new.'", '"Well," he says, "the boys\' hats are new."'),
 ])
 def test_inline_quoted_titles_and_words(src, expected):
     assert normalize_quotes([src]) == [expected]
@@ -97,14 +100,27 @@ def test_inline_quoted_titles_and_words(src, expected):
 
 def test_errata_fix_source_typos():
     from scripts.extract import apply_errata
-    paras = ["'Dutch,' 'Willie says, 'it will be a pleasure.'"]
-    assert apply_errata("All Horse Players Die Broke", paras) == ["'Dutch,' Willie says, 'it will be a pleasure.'"]
+    paras = ["'Yes,' he says, 'but,' he says, I do not expect it.'",
+             "'Dutch,' 'Willie says, 'it will be a pleasure.'"]
+    assert apply_errata("All Horse Players Die Broke", paras) == [
+        "'Yes,' he says, 'but,' he says, 'I do not expect it.'",
+        "'Dutch,' Willie says, 'it will be a pleasure.'"]
 
 
 def test_errata_must_match_exactly_once():
     from scripts.extract import apply_errata
     with pytest.raises(ValueError):
-        apply_errata("All Horse Players Die Broke", ["text without the typo"])
+        apply_errata("Too Much Pep", ["text without the typo"])
+    with pytest.raises(ValueError):
+        apply_errata("Too Much Pep", ["for Don Pep'.' and for Don Pep'.'"])
+
+
+def test_errata_titles_are_real_story_titles():
+    from scripts.extract import ERRATA
+    if not REAL.exists():
+        pytest.skip("source HTML not present")
+    titles = {s.title for s in extract_stories(REAL.read_text(encoding="latin-1"))}
+    assert {t for t, _, _ in ERRATA} <= titles
 
 
 def test_multi_paragraph_quote():

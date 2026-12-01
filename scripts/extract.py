@@ -98,45 +98,94 @@ def extract_stories(html: str) -> list[Story]:
         elif stories:  # p / blockquote inside a story; front matter is skipped
             stories[-1].paragraphs.append(text)
     for s in stories:
-        s.paragraphs = normalize_quotes(s.paragraphs)
+        s.paragraphs = normalize_quotes(apply_errata(s.title, s.paragraphs))
     return stories
 
 
-# Elisions that start with an apostrophe and must stay apostrophes.
-_ELISIONS = re.compile(r"'(em|til|cause|twas|tis|n'|round|bout|nuff)\b", re.IGNORECASE)
+# Words that start with an apostrophe (a dropped first letter) and must stay
+# apostrophes: 'em, 'phone, and the nicknames 'Lasses (Molasses), 'Mely (Amelia).
+_ELISIONS = re.compile(
+    r"'(em|er|til|cause|twas|tis|round|bout|nuff|phone|plane|cello|twenties|lasses|mely)\b",
+    re.IGNORECASE)
 _CLOSE_AFTER = set(".,!?;:-—")
-
-
+_SENTENCE_PUNCT = set(".,!?;:")
 _INNER = "\x01"  # stands in for the source's inner double quotes while converting
+
+# Typos in this edition's quoting, fixed before conversion. Each `old` must
+# occur exactly once in its story, or extraction stops.
+ERRATA: list[tuple[str, str, str]] = [
+    ("Too Much Pep", "for Don Pep'.'", "for Don Pep.'"),
+    ("Baseball Hattie", "very calm.' 'But just", "very calm. 'But just"),
+    ("Cemetery Bait", "or anyway' she says", "or anyway,' she says"),
+    ("All Horse Players Die Broke", "he says, I do not expect", "he says, 'I do not expect"),
+    ("All Horse Players Die Broke", "'Dutch,' 'Willie says", "'Dutch,' Willie says"),
+    # one quote mark stands for both the opening quote and the elision of 'Mely
+    ("Breach of Promise", "he says. 'Mely,' he says", "he says. ''Mely,' he says"),
+    # stray opening quotes where a speech simply continues after a full stop
+    ("The Old Doll's House", "yonder door. 'Ah, yes,' she says", "yonder door. Ah, yes,' she says"),
+    ("A Nice Price", "in the race. 'But,' Sam says", "in the race. But,' Sam says"),
+    ("The Big Umbrella","He says,' Jonas says, 'that she", "'He says,' Jonas says, 'that she"),
+]
+
+
+def apply_errata(title: str, paragraphs: list[str]) -> list[str]:
+    paras = list(paragraphs)
+    for story, old, new in ERRATA:
+        if story != title:
+            continue
+        hits = [i for i, p in enumerate(paras) if old in p]
+        if len(hits) != 1 or paras[hits[0]].count(old) != 1:
+            raise ValueError(f"erratum for {title!r} must match exactly once: {old!r}")
+        paras[hits[0]] = paras[hits[0]].replace(old, new)
+    return paras
+
+
+def _is_title(span: str) -> bool:
+    """A short run of capitalized words, like a song title or a full name."""
+    words = span.split()
+    return 1 <= len(words) <= 5 and all(w[0].isupper() for w in words)
 
 
 def _convert_paragraph(para: str) -> tuple[str, int]:
-    """Convert single-quote dialogue marks to '"'. Returns (text, marks converted)."""
+    """Convert single-quote dialogue marks to '"'. Returns (text, marks converted).
+
+    Two kinds of quotation are tracked: dialogue (opened at the start of a
+    paragraph or after punctuation, as in: he says, 'Hello') and inline (a word
+    or title quoted mid-sentence, opened right after a word: says 'Mamma' when).
+    """
     chars = list(para)
-    in_quote = False
+    state: str | None = None  # None, "dialogue" or "inline"
+    outer: str | None = None  # state to return to when an inline quote closes
+    opened_at = -1
     converted = 0
     n = len(para)
     for i, ch in enumerate(para):
         if ch != "'":
             continue
         prev = para[i - 1] if i else " "
+        before_prev = para[i - 2] if i > 1 else " "
         nxt = para[i + 1] if i + 1 < n else " "
         if prev.isalnum() and nxt.isalnum():
             continue  # o'clock, Hymie's
-        if _ELISIONS.match(para, i) and prev not in _CLOSE_AFTER:
-            continue  # 'em, 'til
+        if _ELISIONS.match(para, i) and prev not in _SENTENCE_PUNCT:
+            continue  # 'em, 'phone, 'Lasses
         opening_ctx = i == 0 or prev.isspace() or prev in "(—-"
         if opening_ctx and (nxt.isalnum() or nxt in ".—-'" + _INNER):
-            chars[i] = '"'
-            in_quote = True
+            inline = prev == " " and before_prev.isalnum()
+            outer, state = (state, "inline") if inline else (None, "dialogue")
+            opened_at = i
+        elif state == "inline" and not prev.isspace() and not nxt.isalnum():
+            state = outer
+        elif state == "dialogue" and prev.isalnum() and not nxt.isalnum() and _is_title(para[opened_at + 1:i]):
+            state = None  # a quoted title or name: 'Stacker Lee' being a ditty
         elif (prev in _CLOSE_AFTER or prev == _INNER) and not nxt.isalnum():
-            chars[i] = '"'
-            in_quote = False
-        elif prev.isalpha() and in_quote and (i + 1 == n or nxt in ".,!?;:—-"):
-            chars[i] = '"'
-            in_quote = False
+            state = None
+        elif prev.isalpha() and state == "dialogue" and (
+                i + 1 == n or nxt in ".,!?;:—-" or para[i + 1:i + 3] == " ("):
+            state = None
         else:
             continue  # apostrophe: goin', the boys' hats
+        chars[i] = '"'
         converted += 1
     return "".join(chars), converted
 
