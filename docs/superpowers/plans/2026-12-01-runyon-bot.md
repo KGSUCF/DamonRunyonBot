@@ -4,7 +4,7 @@
 
 **Goal:** Fine-tune Qwen3-8B (thinking off) on Kaggle so it writes complete, new Damon Runyon–style stories from a premise with a length hint, then run it locally as GGUF and publish a write-up with samples.
 
-**Architecture:** Local Python scripts turn the Latin-1 Omnibus HTML into cleaned, American-spelled stories, then into chat-format training examples (45 whole stories plus about 225 scene or continuation examples, each with a length hint). The examples go to a private Kaggle dataset. Kaggle notebooks run QLoRA training with Unsloth, generate the test stories (base and fine-tuned), and export GGUF to a private Hugging Face repo. A local style checker scores the outputs against the success criteria.
+**Architecture:** Local Python scripts turn the Latin-1 Omnibus HTML into cleaned, American-spelled stories, then into chat-format training examples (47 whole stories plus about 235 scene or continuation examples, each with a length hint). The examples go to a private Kaggle dataset. Kaggle notebooks run QLoRA training with Unsloth, generate the test stories (base and fine-tuned), and export GGUF to a private Hugging Face repo. A local style checker scores the outputs against the success criteria.
 
 **Tech Stack:**
 - Local: Python 3.14, standard library (`html.parser`, `re`, `json`), pytest, kaggle CLI, in `.venv`
@@ -16,7 +16,7 @@
 ## Global Constraints
 
 - **Source:** `Damon Runyon Omnibus.html`, read as **Latin-1** (`encoding="latin-1"`). Stories are `<h3>` headings with `<p>` paragraphs. `<h2>` headings are sections (skip them), and the text stops at `<h2>THE END</h2>`. Keep `<blockquote>` song lyrics as paragraphs.
-- **Exactly 45 stories**, in CONTENTS order, with ids 1–45.
+- **Exactly 47 stories**, in CONTENTS order, with ids 1–47.
 - **Never commit** source text, anything under `data/`, model weights, `kaggle.json`, or generated stories outside `samples/`. Tests use **synthetic fixtures only**; tests that need the real HTML are skipped when it's absent.
 - **Spelling:** convert British to American using only the reviewed map `scripts/spelling_map.tsv`, and write every change to `data/reports/spelling_changes.tsv`.
 - **Dialogue quotes:** convert the source's single-quote dialogue to double quotes, leaving apostrophes alone.
@@ -24,7 +24,7 @@
 - **Length hint on every prompt:** "about N words," with N = word count rounded to the nearest 100. **The test premises use "about 3,500 words."**
 - **Each scene is used in only one format,** alternating scene and continuation by scene index. Continuation context is the preceding text, cut from the front to at most 2,500 tokens (about 1,850 words).
 - **Training:** LoRA rank 32 on all attention and MLP projections; learning rate 1.5e-4; **2 epochs**; max sequence length 10,240 (fallback 8,192, dropping whole stories that are too long); loss on the assistant tokens only; a checkpoint saved every epoch.
-- **Validation:** 5% of the scene/continuation examples, seed 1926. All 45 whole stories stay in training.
+- **Validation:** 5% of the scene/continuation examples, seed 1926. All 47 whole stories stay in training.
 - **Success marks:**
   - 0 contractions outside song lyrics
   - present-tense share within 0.10 of the corpus baseline
@@ -91,13 +91,13 @@
     - `"at four o'clock"` is unchanged
     - `"'Well,' he says, 'it is ten o'clock.'"` becomes `'"Well," he says, "it is ten o\'clock."'`
   - `test_multi_paragraph_quote`: `["'First part.", "'Second part.'"]` becomes `['"First part.', '"Second part."']`
-  - `test_real_file_has_45_stories`: skipped if the HTML is absent. It checks 45 stories, `stories[0].title == "Breach of Promise"`, `stories[-1].title == "All Horse Players Die Broke"`, a total word count between 240,000 and 260,000, and zero `'` characters used as quote marks. In other words, every remaining `'` sits between letters or matches the apostrophe allow-list (`'em`, `'til`, `goin'`, plural possessive `s'`).
+  - `test_real_file_has_47_stories`: skipped if the HTML is absent. It checks 47 stories, `stories[0].title == "Breach of Promise"`, `stories[-1].title == "All Horse Players Die Broke"`, a total word count between 240,000 and 260,000, and zero `'` characters used as quote marks. In other words, every remaining `'` sits between letters or matches the apostrophe allow-list (`'em`, `'til`, `goin'`, plural possessive `s'`).
 - [ ] **Step 3:** Run `.venv\Scripts\python -m pytest tests/test_extract.py -v`. It should fail (import error).
 - [ ] **Step 4: Implement** with `html.parser.HTMLParser`. Collect `h2`/`h3`/`p`/`blockquote` text in document order. Story titles come from the `<h3>` text. Stop at the `h2` whose text is `THE END`. Ignore everything before the first `h3`.
   - **Quote rule:** an opening `'` comes at the start of the paragraph or after whitespace, `(` or `—`, and is followed by a letter, digit or `.`. A closing `'` comes after `[.,!?;:—-]` and is followed by whitespace, the end of the paragraph, or punctuation. Apply the allow-list (`'em`, `'til`, `'cause`, `'n'`) before the rule.
   - **Across paragraphs:** a paragraph that opens a quote without closing it starts the next paragraph inside the quote (the British convention). That's fine, because the next paragraph's own opening `'` is converted on its own.
 - [ ] **Step 5:** Run the tests. They should all pass, including the real-file test on the owner's PC.
-- [ ] **Step 6:** Run the CLI. Check that `data/stories.jsonl` has 45 lines, and print a per-story word-count table.
+- [ ] **Step 6:** Run the CLI. Check that `data/stories.jsonl` has 47 lines, and print a per-story word-count table.
 - [ ] **Step 7: Commit** the scripts, tests, fixture and `requirements.txt` (not `data/`).
 
 ### Task 2: American spelling
@@ -144,7 +144,7 @@
   - `round_words(3534) == 3500`; `round_words(6823) == 6800`; `round_words(40) == 100`
   - `story_prompt("X.", 3534)` ends with `"Length: about 3,500 words."`
   - `SYSTEM_PROMPT` contains "present tense" and "contractions"
-  - `test_premises_file_valid` (skipped if absent): 45 rows, ids 1–45, every premise between 15 and 90 words, and no contractions
+  - `test_premises_file_valid` (skipped if absent): 47 rows, ids 1–47, every premise between 15 and 90 words, and no contractions
 - [ ] **Step 2:** Run them; they fail. Implement `prompts.py`; the tests pass except the premises test.
 - [ ] **Step 3: Write the digests.** `scripts/digest.py` writes, per story, the first 900 words, the last 150 words (so Claude knows the twist in order to *avoid* it), and the 15 most frequent capitalized name phrases.
 - [ ] **Step 4: Draft the premises.** Claude reads the digests in batches of about 9 and writes `data/premises.jsonl`.
@@ -169,7 +169,7 @@
   - A single paragraph longer than `max_words` becomes its own scene.
   - A 300-word story gives exactly 1 scene.
 - [ ] **Step 2:** Run them; they fail. Implement greedily: build up paragraphs; close a scene when it reaches `min_words` and the next paragraph would push it past `max_words`, or when it reaches the target of about 1,000 words and the paragraph ends with narration (not in the middle of a quote). Run the tests; they pass.
-- [ ] **Step 3:** Write `data/scenes.jsonl`. Expect about 225 scenes. Report the count and the minimum, median and maximum word counts.
+- [ ] **Step 3:** Write `data/scenes.jsonl`. Expect about 235 scenes. Report the count and the minimum, median and maximum word counts.
 - [ ] **Step 4: Write the scene prompts.** Claude reads the scenes in batches by story and writes the descriptions and character lists. This is the largest reading job: about 254,000 words. It's split by stories into parallel batches. The description is 1–2 sentences of plain English, and it must not quote the scene.
 - [ ] **Step 5:** Validate: every scene has a prompt, descriptions are 8–60 words, and none shares an 8-word run with its scene. Write `data/reports/scene_prompt_sample.md` with 20 random rows (seed 1926) for the owner to spot-check.
 - [ ] **Step 6: Commit** the code.

@@ -36,7 +36,7 @@ The owner will write with the finished model on their own PC.
 
 | Day | Work |
 |---|---|
-| Dec 1 | Extract and clean the text; Claude drafts the 45 premises; **owner reviews the premises the same evening**; generate scene prompts; build and upload the private training dataset; owner completes account setup |
+| Dec 1 | Extract and clean the text; Claude drafts the 47 premises; **owner reviews the premises the same evening**; generate scene prompts; build and upload the private training dataset; owner completes account setup |
 | Dec 2 | Kaggle training run (about 3–5 GPU hours estimated); in the same or the next session, generate the test stories on Kaggle with both the base and fine-tuned models (faster than the PC) |
 | Dec 3 | Automatic checks and read-through scoring; GGUF export and a local test in LM Studio; if a mark is missed and there's time, one adjustment run overnight |
 | Dec 4 | Choose the samples, finish `samples/writeup.md`, commit and push |
@@ -68,7 +68,7 @@ Also a failure: **copying real Runyon passages verbatim**. It's a copyright prob
 ## Constraints
 
 - **Source text:** `Damon Runyon Omnibus.html` (Project Gutenberg Australia). It's **Latin-1 (ISO-8859-1)**, not UTF-8. Each story starts with an HTML heading. Ignore the PG Australia front matter, the section headings (MORE THAN SOMEWHAT, FURTHERMORE, TAKE IT EASY, THE END), the "CONTENTS" heading and the `Damon Runyon Omnibus_files/` folder. The PDF is only a backup.
-- **The corpus is 45 stories, about 254,000 words.** Stories run about 3,500–6,800 words (Earthquake is the shortest; It Comes Up Mud and All Horse Players Die Broke are the longest at about 6,800). That's about 5,000–9,500 tokens per story, so whole-story training and generation need a context of roughly **10k tokens**.
+- **The corpus is 47 stories, about 254,000 words.** Stories run about 3,500–6,800 words (Earthquake is the shortest; It Comes Up Mud and All Horse Players Die Broke are the longest at about 6,800). That's about 5,000–9,500 tokens per story, so whole-story training and generation need a context of roughly **10k tokens**.
 - **Spelling:** this edition uses British spelling (about 98 British forms to 13 American). Convert it to **American spelling**, as Runyon published it. The owner approved this.
 - **Contractions:** the source has only 4 (check them in context; they may be legitimate dialect). The "no contractions" check is therefore reliable.
 - **Compute for training:** no NVIDIA GPU. Train on **Kaggle free tier** (about 30 GPU-hours a week, sessions up to 12 hours, T4 16 GB or P100 16 GB). No budget for a rented GPU ($0).
@@ -78,10 +78,10 @@ Also a failure: **copying real Runyon passages verbatim**. It's a copyright prob
 
 ## Approaches considered
 
-How the 45 stories become training examples:
+How the 47 stories become training examples:
 
-- **A. Whole stories only:** 45 premise → full-story examples. It's the simplest option and an exact match for the goal. But 45 examples is very few: either the voice comes through weakly or the model memorizes and reproduces passages.
-- **B. Whole stories plus scene-sized examples. Chosen.** The 45 whole-story examples teach overall structure (bystander setup, build, twist). A few hundred shorter examples cut from the same stories soak the model in the voice:
+- **A. Whole stories only:** 47 premise → full-story examples. It's the simplest option and an exact match for the goal. But 47 examples is very few: either the voice comes through weakly or the model memorizes and reproduces passages.
+- **B. Whole stories plus scene-sized examples. Chosen.** The 47 whole-story examples teach overall structure (bystander setup, build, twist). A few hundred shorter examples cut from the same stories soak the model in the voice:
   - continuation: "here is the story so far, write the next part"
   - scene: "write a scene where…"
 
@@ -97,13 +97,13 @@ How the 45 stories become training examples:
 - American spelling.
 - Run the finished model locally on the owner's PC, if possible.
 - Dataset and model stay private.
-- **Claude drafts the 45 whole-story premises, and the owner reviews and edits all 45.** Scene and continuation prompts are generated automatically; the owner spot-checks a sample rather than editing them all.
+- **Claude drafts the 47 whole-story premises, and the owner reviews and edits all 47.** Scene and continuation prompts are generated automatically; the owner spot-checks a sample rather than editing them all.
 
 ## The design
 
 ### 1. Extracting and cleaning the text
 
-- Read the HTML as Latin-1. Split it into stories on the heading tags, keeping only the 45 story titles listed in CONTENTS.
+- Read the HTML as Latin-1. Split it into stories on the heading tags, keeping only the 47 story titles listed in CONTENTS.
 - Convert HTML to plain text, keeping paragraph breaks. Normalize characters to UTF-8 output (curly quotes, dashes, and so on). Normalize quotes to one consistent style.
 - Remove page artifacts: page numbers, footnote markers, stray headings.
 - Convert British spelling to American with an **explicit, reviewed word list** (colour→color, honour→honor, humour→humor, favour→favor, grey→gray, -ise→-ize only for listed words, and so on), not a blanket rule. Save a diff report of every substitution for review. Don't change titles inside quoted dialogue dialect.
@@ -123,14 +123,14 @@ How the 45 stories become training examples:
   - **Scene example:** prompt = a 1–2 sentence scene description (generated by Claude in this session; no API key or extra cost), plus the names of the characters who appear. Response = the scene text.
   - **Continuation example:** prompt = the story's premise + the preceding text (truncated from the front to about 2,500 tokens) + "continue the story." Response = the next scene.
 - **To limit memorization (Claude's call):** each scene is used in **only one** of the two formats, alternating scene and continuation, not both. That way a passage appears as a response at most twice per epoch (once inside its whole story, once as a scene). Train for 2 epochs by default, and pick the final checkpoint by copying rate as well as validation loss.
-- Expected volume: about 45 stories × ~5 scenes ≈ 200–250 scene/continuation examples, plus the 45 whole-story examples. If the voice comes out weak, the first thing to try is splitting into more, smaller scenes, not repeating passages.
+- Expected volume: about 47 stories × ~5 scenes ≈ 235 scene/continuation examples, plus the 47 whole-story examples. If the voice comes out weak, the first thing to try is splitting into more, smaller scenes, not repeating passages.
 - Store them in `data/scenes.jsonl`. The owner spot-checks a random sample of about 20 scene prompts.
 
 ### 4. Training-data format
 
 - Chat format (system / user / assistant) using the base model's own chat template.
 - **One fixed system prompt** that's also used at inference, roughly: "You are a storyteller who writes in the voice of Damon Runyon: first person, present tense, no contractions, a narrator who is a bystander, Broadway guys and dolls with Runyon nicknames, mock-formal politeness, and an ironic twist at the end."
-- Hold out about 5% of the scene and continuation examples as a validation set, to watch for overfitting. All 45 whole stories stay in training (there are too few to hold any out). Freshly written premises test generalization instead (see Evaluation).
+- Hold out about 5% of the scene and continuation examples as a validation set, to watch for overfitting. All 47 whole stories stay in training (there are too few to hold any out). Freshly written premises test generalization instead (see Evaluation).
 - Output: `data/train.jsonl`, `data/val.jsonl`. Upload as a **private Kaggle dataset**.
 
 ### 5. Base model and training
