@@ -51,3 +51,7 @@ def test_real_map_loads_and_is_sane():
     # words that are the same in American English must never be in the map
     for same in ["surprise", "promise", "advise", "merchandise", "towards", "hour", "four", "your"]:
         assert same not in mapping
+    # owner's decision: keep the period hyphenated forms as in the source
+    for kept in ["to-day", "to-night", "to-morrow"]:
+        assert kept not in mapping
+        assert americanize(f"see you {kept}", mapping, protected)[0] == f"see you {kept}"

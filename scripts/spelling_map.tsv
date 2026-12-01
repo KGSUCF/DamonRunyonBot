@@ -3,6 +3,8 @@
 # only, case-insensitive; hyphenated compounds convert (grey-haired -> gray-haired).
 # Words that are the same in American English (surprise, promise, advise,
 # merchandise, towards, burnt, ...) are deliberately absent.
+# The period forms to-day, to-night and to-morrow are kept as in the source
+# (owner's decision, 2026-12-01).
 # Lines starting with "!" are protected phrases (proper names), never changed.
 !Rockville Centre
 !Model Theatre
@@ -80,9 +82,6 @@ speciality	specialty
 sympathises	sympathizes
 theatre	theater
 theatres	theaters
-to-day	today
-to-morrow	tomorrow
-to-night	tonight
 travelling	traveling
 tumour	tumor
 tyre	tire
