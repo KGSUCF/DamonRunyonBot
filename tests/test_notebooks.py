@@ -41,3 +41,5 @@ def test_thinking_is_off_and_repos_private(name):
     assert "enable_thinking=False" in src
     assert "HF_TOKEN = UserSecretsClient()" in src
     assert "hf_" not in src  # no token pasted into a cell
+    assert "whoami(token=HF_TOKEN)" in src  # HF username comes from the token, not the public code
+    assert "YOUR-HF-USERNAME" not in src
