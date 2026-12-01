@@ -108,8 +108,9 @@
 
 **Interfaces:**
 - Produces:
-  - `load_map(path: Path) -> dict[str, str]`, lowercase British to American
-  - `americanize(text: str, mapping: dict[str, str]) -> tuple[str, list[tuple[str, str]]]`, returning the new text and a list of (old, new) pairs
+  - `load_map(path: Path) -> tuple[dict[str, str], list[str]]`, giving lowercase British to American, plus protected phrases (TSV lines starting with `!`, such as "Rockville Centre")
+  - `americanize(text: str, mapping: dict[str, str], protected: list[str]) -> tuple[str, list[tuple[str, str]]]`, returning the new text and a list of (old, new) pairs
+  - In `scripts/extract.py`: `americanize_stories(stories) -> list[(id, title, old, new)]`, which also converts titles and rebuilds slugs ("Sense of Humor", "A Very Honorable Guy")
 
 - [ ] **Step 1: Write the failing tests:**
   - `test_basic`: "colour" becomes "color"

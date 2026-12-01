@@ -115,6 +115,15 @@ def test_errata_must_match_exactly_once():
         apply_errata("Too Much Pep", ["for Don Pep'.' and for Don Pep'.'"])
 
 
+def test_americanize_stories_converts_titles_and_text():
+    from scripts.extract import Story, americanize_stories
+    s = Story(1, "Sense of Humour", "sense-of-humour", ["A grey colour at the Model Theatre."])
+    rows = americanize_stories([s])
+    assert s.title == "Sense of Humor" and s.slug == "sense-of-humor"
+    assert s.paragraphs == ["A gray color at the Model Theatre."]
+    assert [(old, new) for _, _, old, new in rows] == [("Humour", "Humor"), ("grey", "gray"), ("colour", "color")]
+
+
 def test_errata_titles_are_real_story_titles():
     from scripts.extract import ERRATA
     if not REAL.exists():

@@ -203,6 +203,42 @@ def normalize_quotes(paragraphs: list[str]) -> list[str]:
     return [text.replace(_INNER, inner) for text, _ in results]
 
 
+def americanize_stories(stories: list[Story]) -> list[tuple[int, str, str, str]]:
+    """Convert titles and text to American spelling in place.
+
+    Returns one (story id, title, old, new) row per change, for the review report.
+    """
+    from collections import Counter
+
+    from scripts.spelling import americanize, load_map
+
+    mapping, protected = load_map()
+    rows = []
+    for s in stories:
+        s.title, title_changes = americanize(s.title, mapping, protected)
+        s.slug = slugify(s.title)
+        changes = list(title_changes)
+        new_paras = []
+        for p in s.paragraphs:
+            p2, ch = americanize(p, mapping, protected)
+            new_paras.append(p2)
+            changes += ch
+        s.paragraphs = new_paras
+        rows += [(s.id, s.title, old, new) for old, new in changes]
+    return rows
+
+
+def write_spelling_report(rows: list[tuple[int, str, str, str]], path: Path) -> None:
+    from collections import Counter
+
+    path.parent.mkdir(parents=True, exist_ok=True)
+    counts = Counter(rows)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write("story_id\ttitle\told\tnew\tcount\n")
+        for (sid, title, old, new), c in sorted(counts.items()):
+            f.write(f"{sid}\t{title}\t{old}\t{new}\t{c}\n")
+
+
 def write_outputs(stories: list[Story], out_dir: Path) -> None:
     story_dir = out_dir / "stories"
     story_dir.mkdir(parents=True, exist_ok=True)
@@ -216,7 +252,10 @@ def write_outputs(stories: list[Story], out_dir: Path) -> None:
 def main(argv: list[str]) -> None:
     html_path, out_dir = Path(argv[0]), Path(argv[1])
     stories = extract_stories(html_path.read_text(encoding="latin-1"))
+    changes = americanize_stories(stories)
+    write_spelling_report(changes, out_dir / "reports" / "spelling_changes.tsv")
     write_outputs(stories, out_dir)
+    print(f"spelling: {len(changes)} changes -> {out_dir / 'reports' / 'spelling_changes.tsv'}")
     for s in stories:
         print(f"{s.id:2d}  {s.words:5d}  {s.title}")
     print(f"{len(stories)} stories, {sum(s.words for s in stories):,} words")
