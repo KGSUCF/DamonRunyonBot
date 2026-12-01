@@ -183,7 +183,7 @@
 **Interfaces:**
 - Consumes: `Story`, the `prompts.py` functions, the scenes and scene prompts, and the premises.
 - Produces:
-  - `build_examples(stories, premises, scenes, scene_prompts, max_story_words: int | None) -> tuple[list[dict], list[str]]`. It returns the examples and the titles it left out. Each example is `{"kind": "story"|"scene"|"continuation", "story_id", "messages": [system, user, assistant]}`.
+  - `build_examples(stories, premises, scenes, scene_prompts, max_story_words: int | None) -> tuple[list[dict], list[str]]`, where each input is a list of JSONL records as written by the earlier tasks (stories: `id, title, text, words`). It returns the examples and the titles it left out. Each example is `{"kind": "story"|"scene"|"continuation", "story_id", "messages": [system, user, assistant]}`.
   - `split_train_val(examples, val_frac=0.05, seed=1926) -> tuple[list, list]`. Only scene and continuation examples can land in validation.
   - CLI: `python -m scripts.build_dataset data --kaggle-user <user>`. It writes `data/kaggle/train.jsonl`, `val.jsonl`, and `dataset-metadata.json` with `"id": "<user>/runyon-training-data"` and `"isPrivate": true`.
 
