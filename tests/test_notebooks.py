@@ -26,6 +26,11 @@ def test_cells_parse_and_have_no_outputs(name):
             ast.parse(src)
 
 
+def test_training_keeps_best_epoch_by_validation_loss():
+    src = "\n".join(code_cells("train.ipynb"))
+    assert 'load_best_model_at_end=not DRY_RUN, metric_for_best_model="eval_loss"' in src
+
+
 def test_generation_prompts_match_scripts():
     ns = {}
     prompt_cell = next(c for c in code_cells("generate_export.ipynb") if "SYSTEM_PROMPT =" in c)
