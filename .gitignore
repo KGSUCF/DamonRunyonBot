@@ -1,0 +1,27 @@
+# --- Copyrighted source text: stays on the local PC and in PRIVATE Kaggle/HF datasets only ---
+Damon Runyon Omnibus.html
+Damon Runyon Omnibus.pdf
+Damon Runyon Omnibus_files/
+
+# --- Generated text and training data (derived from the source): never public ---
+data/
+outputs/
+checkpoints/
+models/
+*.gguf
+*.safetensors
+*.bin
+
+# --- Eval runs (generated stories go public only after being hand-copied to samples/) ---
+eval/runs/
+
+# --- Python / notebook clutter ---
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# --- Secrets ---
+.env
+kaggle.json
