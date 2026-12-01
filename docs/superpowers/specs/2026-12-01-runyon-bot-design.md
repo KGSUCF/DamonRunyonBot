@@ -1,7 +1,7 @@
 # Runyon Bot — Design
 
 Date: 2026-12-01
-Status: draft, awaiting owner approval
+Status: awaiting owner approval (builder check done; owner's answers folded in)
 
 ## Intent
 
@@ -20,6 +20,31 @@ The owner will write with the finished model on their own PC.
   - an ending with an ironic twist
 - An optional length hint in the prompt, for the occasional shorter piece.
 - The finished model runs locally on the owner's PC.
+
+## Deadline, budget, and what "good enough" means (owner's decisions)
+
+- **Deadline: December 4, 2026.** The professor **reviews** the public repo (write-up, samples, code) and does **not** re-run it. The scripts need to be clear and correct, but they don't have to be reproducible without the private data.
+- **Budget: $0.** Kaggle free tier only. **There is no rented-GPU fallback.** If the model misses the marks, the write-up reports that honestly, along with what was tried and what a bigger GPU or approach C would be expected to change.
+- **Success criteria** (owner approved), checked on the test premises:
+  - zero contractions
+  - present-tense share in narration close to the real stories' baseline
+  - no copied passages of 12 words or more
+  - an average read-through score of at least 3.5 out of 5, clearly above the base model on the same premises
+- **Scope: one training run, one evaluation, and at most one adjustment run if time allows.**
+
+### Schedule
+
+| Day | Work |
+|---|---|
+| Dec 1 | Extract and clean the text; Claude drafts the 45 premises; **owner reviews the premises the same evening**; generate scene prompts; build and upload the private training dataset; owner completes account setup |
+| Dec 2 | Kaggle training run (about 3–5 GPU hours estimated); in the same or the next session, generate the test stories on Kaggle with both the base and fine-tuned models (faster than the PC) |
+| Dec 3 | Automatic checks and read-through scoring; GGUF export and a local test in LM Studio; if a mark is missed and there's time, one adjustment run overnight |
+| Dec 4 | Choose the samples, finish `samples/writeup.md`, commit and push |
+
+**Scope cuts for the deadline (Claude's calls):**
+- **6 test premises** instead of about 10. That's 12 stories, counting base and fine-tuned.
+- **Claude scores the full rubric on all 12.** The owner reads at least 2 of them, one base and one fine-tuned, to confirm the scoring.
+- **Test stories are generated on Kaggle, not the PC.** The PC is used only for one demo story, with the speed recorded in the write-up.
 
 ## Non-goals
 
@@ -46,7 +71,7 @@ Also a failure: **copying real Runyon passages verbatim**. It's a copyright prob
 - **The corpus is 45 stories, about 254,000 words.** Stories run about 3,500–6,800 words (Earthquake is the shortest; It Comes Up Mud and All Horse Players Die Broke are the longest at about 6,800). That's about 5,000–9,500 tokens per story, so whole-story training and generation need a context of roughly **10k tokens**.
 - **Spelling:** this edition uses British spelling (about 98 British forms to 13 American). Convert it to **American spelling**, as Runyon published it. The owner approved this.
 - **Contractions:** the source has only 4 (check them in context; they may be legitimate dialect). The "no contractions" check is therefore reliable.
-- **Compute for training:** no NVIDIA GPU. Train on **Kaggle free tier** (about 30 GPU-hours a week, sessions up to 12 hours, T4 16 GB or P100 16 GB). If the results are weak, the owner may rent a bigger GPU later, so the training notebook should port to a rented GPU with only config changes (model name, batch size, sequence length).
+- **Compute for training:** no NVIDIA GPU. Train on **Kaggle free tier** (about 30 GPU-hours a week, sessions up to 12 hours, T4 16 GB or P100 16 GB). No budget for a rented GPU ($0).
 - **Local hardware for running the model:** Windows 11, AMD Ryzen AI 9 HX PRO 370 with Radeon 890M integrated graphics, 88 GB of RAM. No CUDA. Local inference uses a GGUF model via llama.cpp or LM Studio (Vulkan backend).
 - **Copyright and privacy:** the stories are public domain in Australia, but most were first published in 1931 or later and are **still under US copyright**. The training dataset (Kaggle) and the model (Hugging Face) must be **private**. Generated training data must not be committed to a public place.
   - **Owner's decision:** the GitHub repo `KGSUCF/DamonRunyonBot` stays **public** (the owner's professor reviews it), but holds only code, notebooks, the write-up, and hand-picked sample generated stories in `samples/`. Only the source text, training data and model stay private. Before a sample goes public, it must pass the copying check (no long verbatim runs from the source), so `samples/` never leaks the copyrighted text. The source text (HTML, PDF, `_files/`) and all training data never go in it. They're git-ignored, and the repo history was rebuilt to remove the earlier commits of the source files. The source text and training data live only on the owner's PC and in **private** Kaggle datasets (and a private HF repo if needed).
@@ -96,7 +121,8 @@ How the 45 stories become training examples:
 - For each scene, build two kinds of examples:
   - **Scene example:** prompt = a 1–2 sentence scene description (generated by Claude in this session; no API key or extra cost), plus the names of the characters who appear. Response = the scene text.
   - **Continuation example:** prompt = the story's premise + the preceding text (truncated from the front to about 2,500 tokens) + "continue the story." Response = the next scene.
-- Expected volume: about 45 stories × ~5 scenes × 2 ≈ 400–500 examples, plus the 45 whole-story examples.
+- **To limit memorization (Claude's call):** each scene is used in **only one** of the two formats, alternating scene and continuation, not both. That way a passage appears as a response at most twice per epoch (once inside its whole story, once as a scene). Train for 2 epochs by default, and pick the final checkpoint by copying rate as well as validation loss.
+- Expected volume: about 45 stories × ~5 scenes ≈ 200–250 scene/continuation examples, plus the 45 whole-story examples. If the voice comes out weak, the first thing to try is splitting into more, smaller scenes, not repeating passages.
 - Store them in `data/scenes.jsonl`. The owner spot-checks a random sample of about 20 scene prompts.
 
 ### 4. Training-data format
@@ -108,11 +134,11 @@ How the 45 stories become training examples:
 
 ### 5. Base model and training
 
-- **Base model (Claude's call):** an instruct model of about 8 billion parameters, good at long-form English prose, supported by Unsloth, with a context of at least 16k. The default is **Llama 3.1 8B Instruct**. At build time, check whether a newer ~8B instruct model with a strong creative-writing reputation and Unsloth support is available, and prefer that if so. Avoid models whose "thinking" mode would pollute output, or turn it off.
+- **Base model (owner's decision): Qwen3-8B**, which is ungated, so no access request and no waiting, **with thinking turned off**. Pass `enable_thinking=False` to the chat template in both training and inference. Training examples carry no `<think>` content, and the local system prompt and settings keep thinking off (for example `/no_think`, or the LM Studio toggle). Use Unsloth's Qwen3-8B build (4-bit for training). Check that its native context (32k) covers the roughly 10k-token stories, so no RoPE scaling is needed.
 - **Method:** QLoRA (4-bit base + LoRA adapters) with **Unsloth** in a Kaggle notebook, on one T4 or P100.
 - **Starting hyperparameters (builder tunes them):** LoRA rank 32–64 on all attention and MLP projections; learning rate about 1e-4 to 2e-4; 2–3 epochs; max sequence length about 10,240 so the longest whole stories fit; gradient checkpointing on; loss only on the assistant (story) tokens.
 - If 10k context won't fit in T4 memory, fall back to 8,192 and leave out of the whole-story set the few stories that don't fit. They still contribute scenes.
-- Save LoRA checkpoints at each epoch to the Kaggle output, so a 12-hour session timeout doesn't lose work. Keep the notebook config in one cell so it moves to a rented GPU easily.
+- Save LoRA checkpoints at each epoch to the Kaggle output, so a 12-hour session timeout doesn't lose work. Keep the notebook config in one cell (model name, batch size, sequence length) so a future GPU upgrade is just a config change.
 - Push the adapter and the merged model to a **private Hugging Face repo**.
 
 ### 6. Running it on the owner's PC
@@ -124,7 +150,7 @@ How the 45 stories become training examples:
 
 ### 7. Evaluation
 
-- **A test set of about 10 fresh premises** that don't match any real story. Claude drafts them, and the owner can add their own.
+- **A test set of 6 fresh premises** that don't match any real story (cut from about 10 for the deadline). Claude drafts them, and the owner can swap in their own.
 - **Automatic checks** (`eval/check_style.py`) on each generated story:
   - contractions: count, target 0
   - past-tense narration: share of past-tense verbs **in narration outside quotation marks** (spaCy tags), compared with the real stories' baseline
@@ -155,6 +181,13 @@ The source HTML, PDF and `_files/` sit in the repo folder on the owner's PC but 
 - **Training dataset (private):** `runyon-training-data`, holding `train.jsonl` and `val.jsonl`, built locally by the scripts. Uploaded with the Kaggle CLI (`kaggle datasets create` / `version`). The `dataset-metadata.json` is generated into the git-ignored `data/` folder, so the dataset id and username stay out of the public repo.
 - The training notebook attaches the training dataset as an input. Hugging Face access uses a token stored as a **Kaggle secret** (`HF_TOKEN`), never in the notebook.
 - **Model:** private HF repo (for example `<hf-user>/runyon-8b-lora` and `-gguf`).
+
+### Account setup (owner's steps; Claude provides the instructions)
+
+Accounts on Kaggle and HF exist. Before training:
+- **Kaggle:** phone-verify the account (required for GPU), and create an API token (Settings → API) saved at `C:\Users\Karen\.kaggle\kaggle.json` for CLI uploads.
+- **HF:** create a write token, and save it as the Kaggle secret `HF_TOKEN`. No model access request is needed, because Qwen3-8B is ungated.
+- Claude runs local scripts and the Kaggle CLI on the owner's PC once the token is in place. The owner runs the Kaggle notebook sessions (start and attach GPU) in the browser.
 
 ## Left to the builder
 
