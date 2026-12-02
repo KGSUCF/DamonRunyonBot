@@ -31,6 +31,14 @@ def test_training_keeps_best_epoch_by_validation_loss():
     assert 'load_best_model_at_end=not DRY_RUN, metric_for_best_model="eval_loss"' in src
 
 
+def test_generation_settings_for_rerun():
+    """Run 1 (2026-12-01) used 0.8 / 1.1 / 7000; the penalty mangled repeated names and t6 hit the cap."""
+    ns = {}
+    exec(next(c for c in code_cells("generate_export.ipynb") if "CONFIG" in c), ns)
+    assert (ns["TEMPERATURE"], ns["REP_PENALTY"], ns["MAX_NEW"]) == (0.7, 1.0, 9000)
+    assert ns["MAX_NEW"] + 300 <= ns["MAX_SEQ"]  # room for the prompt
+
+
 def test_generation_prompts_match_scripts():
     ns = {}
     prompt_cell = next(c for c in code_cells("generate_export.ipynb") if "SYSTEM_PROMPT =" in c)

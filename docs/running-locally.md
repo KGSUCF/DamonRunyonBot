@@ -38,10 +38,10 @@ Set these for the chat (or save them as a preset named "Runyon"):
 | Setting | Value |
 |---|---|
 | System prompt | the exact text below |
-| Temperature | 0.8 |
+| Temperature | 0.7 |
 | Top P | 0.95 |
-| Repeat penalty | 1.1 |
-| Max response length | 7000 tokens (more for a longer length hint) |
+| Repeat penalty | 1.0 (off: a penalty garbles the names Runyon repeats) |
+| Max response length | 9000 tokens (more for a longer length hint) |
 | Thinking | **off** (if LM Studio shows a thinking toggle for Qwen3, turn it off; otherwise end your message with `/no_think`) |
 
 System prompt (copy exactly; it's the one the model was trained with):

@@ -1,0 +1,66 @@
+# Project status
+
+A running log of where the project stands, newest entry first. Stories and
+scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
+
+## 2026-12-01 (evening)
+
+### Training: done
+- Kaggle T4, `notebooks/train.ipynb` Version 3, 1 h 30 min. Unsloth packed the 289 training
+  examples into 86 rows: 43 steps per epoch, 86 steps in all. Peak GPU memory 11.4 GB.
+- Training loss 2.57 → 2.10 (end of epoch 1) → 1.99 (end of epoch 2).
+- **Validation loss 2.089 (epoch 1) → 2.036 (epoch 2).** Epoch 2 was best and is the adapter
+  on Hugging Face (private repo `runyon-qwen3-8b-lora`). Epoch 1 stays in the Kaggle output.
+
+### First generation run (`generate_export.ipynb` Version 1)
+Settings: temperature 0.8, top_p 0.95, repetition penalty 1.1, max 7,000 new tokens.
+6 test premises, ~3,500-word hint, base and fine-tuned with the same seeds. About 1 hour; the
+fine-tuned model ran at 17–19 tokens/s on a T4.
+
+Automatic checks (`eval.check_style`):
+
+| Check | Base | Fine-tuned | Mark |
+|---|---|---|---|
+| No contractions | 0/6 (31–192 each) | 3/6 (one "don't" each in t3, t4, t6) | miss |
+| Present tense within 0.10 of 0.996 | 1/6 | 6/6 | pass |
+| No copied run of 12+ words | 6/6 | 6/6 | pass |
+| No modern slang | 1/6 | 6/6 | pass |
+| Length within ±20% | 0/6 | 1/6 | miss |
+
+Fine-tuned lengths: 2,672 / 5,041 / 3,459 / 5,103 / 1,826 / 5,955 words (t6 hit the token cap).
+Base lengths: 1,071 / 1,959 / 4,359 / 1,178 / 1,215 / 1,494.
+
+Rubric (Claude's read of all 12; the owner is checking ft t1 and ft t2):
+
+| Model | Bystander | Politeness | Twist | Believability | Overall |
+|---|---|---|---|---|---|
+| Base | 2.50 | 1.00 | 1.50 | 1.00 | 1.50 |
+| Fine-tuned | 3.50 | 3.83 | 1.17 | 2.50 | **2.75** (mark: 3.5) |
+
+The fine-tuned model clearly beats the base model, but it misses the 3.5 mark.
+
+### Diagnosis
+- **The voice works; the structure doesn't.** Present tense, mock-formal talk ("a guy by the name of",
+  "as follows") and bystander narration come through. But no story reaches a real ending.
+  Several drift off the premise: t1 never mentions the prize, t4 turns into an architecture ramble,
+  and t6 drops Lucky Lew.
+- **The repetition penalty is the likely cause of the garbled names.** At 1.1 it penalizes every
+  token already used. Runyon repeats full names constantly, so names mutate ("Nobody-Doing Ned",
+  "Somebody-Doing-Something", "Joe the-Hand"). It may also push the plot off course.
+- **The training mix favors middles over endings.** 255 of the 302 examples are scenes or
+  continuations; only 47 are whole stories with endings. Fixing that needs a retrain.
+- **Checker fix.** Base Qwen3 writes curly quotes. The checker now straightens them before
+  counting, so the base model's contractions and tense are scored correctly (commit `efaad29`).
+
+### Planned rerun (generation only, no retraining)
+- `notebooks/generate_export.ipynb`: **temperature 0.7, repetition penalty 1.0, max 9,000 new
+  tokens**. Rerun base and fine-tuned with the same settings, so the comparison stays fair.
+- The write-up must say that sampling settings were changed after the first test run.
+- If endings are still missing, use the one retrain allowed before the evening of Dec 3:
+  give the 47 whole stories more weight (for example, repeat them, or drop some continuation examples).
+
+### Next steps
+1. Owner reads ft t2 and ft t1 and gives scores to compare with Claude's.
+2. Owner runs the updated generation notebook on Kaggle (T4 x2, `GENERATE = True`, `EXPORT = False`)
+   and unzips `outputs.zip` into `eval\runs\2026-12-02\`.
+3. Score the rerun; decide on a retrain; then run the GGUF export once, for the final adapter.
