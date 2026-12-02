@@ -20,9 +20,32 @@ scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
   That points to the training mix (mostly middle-of-story examples). Unless the rerun surprises us,
   plan the retrain that gives the whole stories more weight.
 
-### Rerun
-- Started on Kaggle with temperature 0.7, repetition penalty 1.0 and 9,000 max new tokens.
-  The outputs go to `eval\runs\2026-12-02\`.
+### Rerun (generate_export Version 2): worse; penalty-off was the wrong fix
+- Settings: temperature 0.7, repetition penalty 1.0 (off), 9,000 max new tokens. 1 h 38 min.
+- `outputs.zip` contained only empty folders; the 12 stories were downloaded individually and match the printed counts.
+- **Loops:** all 6 base stories and 5 of 6 fine-tuned stories fall into a verbatim loop
+  ("we will go home to Rochester, N.Y." ×100+) and run to the 9,000-token cap.
+  Fine-tuned loops start at words 1,569 / 4,147 / 3,444 / none / 2,327 / 2,274.
+- Checks (fine-tuned): contractions 6/6 (up from 3/6), tense 6/6, copying 6/6, slang 6/6, length 1/6.
+- **Rubric (fine-tuned): 1.88 overall, down from 2.67 in run 1.** Base: 1.25.
+  Details: `eval/runs/2026-12-02/rubric_scores.md` (git-ignored).
+- **Lessons:**
+  1. A penalty is needed against loops, but Hugging Face's applies to *every* earlier token, which is
+     what mangled names in run 1. The fix is a penalty only over recent tokens (as llama.cpp, and so
+     LM Studio, does by default), plus a block on repeating any long exact phrase.
+  2. Stories again ignore the premise and never end. Two fine-tuned stories (run 1 t6, run 2 t6) open
+     mid-story, as if continuing an earlier passage: a sign that the 116 "continuation" training
+     examples are teaching the model to write middles.
+
+### Recommendation: the one retrain (v2), plus a decoding fix
+- **Data v2:** each whole story twice (94 examples), the 139 scene examples, and none of the 116
+  continuation examples. Upload as a new private Kaggle dataset; v1 stays as it is.
+- **Training:** same settings; push to a new private repo `runyon-qwen3-8b-lora-v2`, so v1 stays as a fallback.
+  About the same training time (~1.5 h). Watch the copy check, since each story is seen 4 times.
+- **Decoding:** repetition penalty 1.1 over the last 256 tokens only; no exact repeat of any
+  16-token (about 12-word) run; temperature back to 0.8.
+- **Generation:** base, v1 and v2 with the same decoding (18 stories, about 2.5 h), so we can tell
+  what the decoding fixed and what the retrain fixed.
 
 ## 2026-12-01 (evening)
 
