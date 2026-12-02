@@ -124,8 +124,12 @@ def clean_output(text: str) -> tuple[str, list[str]]:
     return "\n".join(lines).strip(), notes
 
 
+_STRAIGHT = str.maketrans({"‘": "'", "’": "'", "“": '"', "”": '"'})
+
+
 def score_story(text: str, hint_words: int, corpus_text: str, baseline_present_share: float) -> dict:
-    body, notes = clean_output(text)
+    # Base models often write curly quotes; the checks below look for straight ones.
+    body, notes = clean_output(text.translate(_STRAIGHT))
     words = len(body.split())
     tense = narration_tense(body)
     copy = copy_report(body, corpus_text)

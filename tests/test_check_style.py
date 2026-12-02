@@ -66,6 +66,14 @@ def test_score_story_length_marks():
     assert s2["pass_contractions"] is True and s2["pass_copying"] is True
 
 
+def test_score_story_handles_curly_quotes_and_apostrophes():
+    curly = "“I was there,” he says. He’s gonna go and I’m standing by. I am here."
+    s = score_story(curly, hint_words=100, corpus_text=CORPUS, baseline_present_share=0.9)
+    assert s["contractions"] == 2       # He's, I'm
+    assert s["present_share"] == 1.0    # "was" is inside the dialogue
+    assert s["slang"] == "gonna"
+
+
 @pytest.mark.skipif(not DATA.exists(), reason="corpus not built")
 def test_corpus_has_no_contractions_or_modern_slang():
     rows = [json.loads(l) for l in DATA.read_text(encoding="utf-8").splitlines()]
