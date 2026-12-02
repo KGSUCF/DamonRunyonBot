@@ -95,3 +95,20 @@ def test_kaggle_metadata_is_private():
     assert meta["id"] == "someuser/runyon-training-data"
     assert meta["isPrivate"] is True
     json.dumps(meta)
+
+
+def test_v2_mix_repeats_stories_and_drops_continuations():
+    examples, _ = build_examples(*fixture(), max_story_words=None, story_repeats=2, continuations=False)
+    kinds = [(e["story_id"], e["kind"]) for e in examples]
+    assert kinds.count((1, "story")) == 2 and kinds.count((2, "story")) == 2
+    assert not any(k == "continuation" for _, k in kinds)
+    # the even-numbered scenes stay scene examples, exactly as in v1
+    assert [(s, k) for s, k in kinds if k == "scene"] == [(1, "scene"), (1, "scene"), (2, "scene"), (2, "scene")]
+    train, val = split_train_val(examples, val_frac=0.25, seed=1926)
+    assert sum(e["kind"] == "story" for e in train) == 4 and all(e["kind"] == "scene" for e in val)
+
+
+def test_v2_kaggle_metadata_has_its_own_slug():
+    meta = kaggle_metadata("someuser", slug="runyon-training-data-v2", title="Runyon Training Data v2")
+    assert meta["id"] == "someuser/runyon-training-data-v2" and meta["title"] == "Runyon Training Data v2"
+    assert meta["isPrivate"] is True

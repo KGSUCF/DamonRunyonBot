@@ -37,6 +37,16 @@ scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
      mid-story, as if continuing an earlier passage: a sign that the 116 "continuation" training
      examples are teaching the model to write middles.
 
+### Approved by the owner and built (2026-12-02 afternoon)
+- `data/kaggle-v2/`: train 226 (94 whole stories + 132 scenes), val 7 scenes; longest example
+  about 9,370 tokens. Built with `scripts.build_dataset --story-repeats 2 --no-continuations`.
+- `scripts/sampling.py`: the windowed penalty and long-run blocker, tested here and self-tested on Kaggle.
+- Training notebook: `DATASET`/`HF_REPO_NAME` for v2. It also pushes each epoch to `…-v2-epoch1`/`-epoch2`
+  (the fallback if v2 copies too much: each story is now seen four times).
+- Generation notebook: base, v1 and v2 under the new decoding. The zip is made with Python and checked
+  (run 2's zip held only empty folders), and the per-story lines go to `outputs/generation_log.txt`.
+- The notebook builders now live in `notebooks/make_*_nb.py`; a test checks the notebooks match them.
+
 ### Recommendation: the one retrain (v2), plus a decoding fix
 - **Data v2:** each whole story twice (94 examples), the 139 scene examples, and none of the 116
   continuation examples. Upload as a new private Kaggle dataset; v1 stays as it is.

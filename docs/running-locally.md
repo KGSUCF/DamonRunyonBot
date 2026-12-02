@@ -38,9 +38,9 @@ Set these for the chat (or save them as a preset named "Runyon"):
 | Setting | Value |
 |---|---|
 | System prompt | the exact text below |
-| Temperature | 0.7 |
+| Temperature | 0.8 |
 | Top P | 0.95 |
-| Repeat penalty | 1.0 (off: a penalty garbles the names Runyon repeats) |
+| Repeat penalty | 1.1, applied to recent tokens only (llama.cpp's default). If LM Studio shows a "repeat last N" or penalty-range setting, use 256. Turning the penalty off makes the model loop. |
 | Max response length | 9000 tokens (more for a longer length hint) |
 | Thinking | **off** (if LM Studio shows a thinking toggle for Qwen3, turn it off; otherwise end your message with `/no_think`) |
 
