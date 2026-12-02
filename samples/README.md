@@ -16,5 +16,5 @@ story), and end without a clear Runyon twist. The narrator also gets too involve
 restaurant in one and becomes a safecracker in the other. Across the six test stories the model
 averages 2.4 on the rubric against a target of 3.5. Details are in `docs/status.md`.
 
-The model and how to run it are described in the
-[model card](../hf/README.md) and [docs/running-locally.md](../docs/running-locally.md).
+To write your own: `ollama run hf.co/kstrouseUCF/runyon-qwen3-8b-gguf:Q5_K_M`. The model and how
+to run it are described in the [model card](https://huggingface.co/kstrouseUCF/runyon-qwen3-8b-gguf) and [docs/running-locally.md](../docs/running-locally.md).

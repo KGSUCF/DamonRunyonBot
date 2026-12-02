@@ -1,13 +1,14 @@
 # Writing stories on your PC
 
-The model is in the **public** Hugging Face repo `<hf-user>/runyon-qwen3-8b-gguf` (the model
-card there describes it). There are two ways to run it on a Windows PC: **Ollama** (one command)
+The model is in the **public** Hugging Face repo
+[kstrouseUCF/runyon-qwen3-8b-gguf](https://huggingface.co/kstrouseUCF/runyon-qwen3-8b-gguf)
+(the model card there describes it). There are two ways to run it on a Windows PC: **Ollama** (one command)
 or **LM Studio** (a desktop app). Neither needs an NVIDIA GPU.
 
 ## Option A: Ollama
 
 ### 1. Install (once)
-Install Ollama from ollama.com (Windows installer). It runs in the background; check with:
+If Ollama isn't installed yet, install it from ollama.com (Windows installer). It runs in the background; check with:
 
 ```powershell
 ollama --version
@@ -15,7 +16,7 @@ ollama --version
 
 ### 2. Run the model
 ```powershell
-ollama run hf.co/<hf-user>/runyon-qwen3-8b-gguf:Q5_K_M
+ollama run hf.co/kstrouseUCF/runyon-qwen3-8b-gguf:Q5_K_M
 ```
 
 The first run downloads about 6 GB. After that it starts in seconds. Use `:Q8_0` instead of
@@ -38,7 +39,7 @@ Write a story in Runyon's voice. Premise: A horse player who has never won a bet
   type `/clear` before the next story, so the earlier story doesn't steer the new one.
 - To save a story to a file in one step:
   ```powershell
-  ollama run hf.co/<hf-user>/runyon-qwen3-8b-gguf:Q5_K_M "Write a story in Runyon's voice. Premise: ... Length: about 3,500 words." > story.md
+  ollama run hf.co/kstrouseUCF/runyon-qwen3-8b-gguf:Q5_K_M "Write a story in Runyon's voice. Premise: ... Length: about 3,500 words." > story.md
   ```
 - If a story starts repeating itself, stop it (Ctrl+C) and run again, or raise the penalty for
   that session with `/set parameter repeat_penalty 1.1`.
