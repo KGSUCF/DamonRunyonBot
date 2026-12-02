@@ -3,6 +3,27 @@
 A running log of where the project stands, newest entry first. Stories and
 scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
 
+## 2026-12-02
+
+### Owner's read of ft t1 and ft t2
+- **t1:** the owner confirmed Claude's scores. The names mutate (the German organist Sheckles becomes
+  "Mayer" and then "Mayer Mayer"; Nothing-Doing Ned becomes "Nobody-Doing Ned" and then
+  "Somebody-Doing-Something"). Miss Pendergast's story is dropped halfway, and there is no twist.
+- **t2:** "better than t1; it held my interest," but the plot points go nowhere: Charlie Sackville,
+  the move to Boston, the columnist Bill Smithson, the Elizabeth Merle headline, and Mergatroyd's son.
+  The narrator suddenly has a son and a past, which breaks the bystander. The ending is not a
+  Runyonesque twist. **Rescored from 4/4/2/3 to the owner's 3/4/1/3.**
+- **Revised fine-tuned rubric:** bystander 3.33, politeness 3.83, twist 1.00, believability 2.50,
+  **overall 2.67** (base 1.50; mark 3.5).
+- **What both reads add up to:** the model keeps introducing characters and side plots and never
+  pays them off. Lowering the repetition penalty should fix the garbled names, but probably not this.
+  That points to the training mix (mostly middle-of-story examples). Unless the rerun surprises us,
+  plan the retrain that gives the whole stories more weight.
+
+### Rerun
+- Started on Kaggle with temperature 0.7, repetition penalty 1.0 and 9,000 max new tokens.
+  The outputs go to `eval\runs\2026-12-02\`.
+
 ## 2026-12-01 (evening)
 
 ### Training: done
@@ -35,7 +56,7 @@ Rubric (Claude's read of all 12; the owner is checking ft t1 and ft t2):
 | Model | Bystander | Politeness | Twist | Believability | Overall |
 |---|---|---|---|---|---|
 | Base | 2.50 | 1.00 | 1.50 | 1.00 | 1.50 |
-| Fine-tuned | 3.50 | 3.83 | 1.17 | 2.50 | **2.75** (mark: 3.5) |
+| Fine-tuned | 3.50 | 3.83 | 1.17 | 2.50 | **2.75** (mark: 3.5); revised on 12-02 to 2.67, see above |
 
 The fine-tuned model clearly beats the base model, but it misses the 3.5 mark.
 
