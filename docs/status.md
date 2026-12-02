@@ -3,6 +3,24 @@
 A running log of where the project stands, newest entry first. Stories and
 scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
 
+## 2026-12-02 (night): release plan
+
+The owner decided to release **v1** publicly so people can run it with Ollama, the way the
+instructor's model runs (`ollama run hf.co/<user>/<repo>`). It does not have to be perfect for the
+course; work continues afterward.
+
+- **Export (Kaggle, tonight):** `generate_export.ipynb` with `GENERATE = False`, `EXPORT = True`,
+  `EXPORT_ADAPTER = "v1"`, `PUBLIC = True`. It builds Q5_K_M, uploads Ollama's `template`, `system`
+  and `params` files and the model card (`hf/README.md`), checks that Q5_K_M arrived, then makes
+  `runyon-qwen3-8b-gguf` public. Q8_0 is tried afterwards and skipped if the disk runs out.
+- **Ollama settings:** temperature 0.8, top_p 0.95, **repeat penalty 1.05** over the last 256 tokens
+  (1.1 made names drift in run 3), 12,288 context, 9,000 new tokens, thinking off through the
+  template. Ollama has no long-phrase block like the Kaggle runs, so 1.05 is untested for loops;
+  the Dec 3 test checks this.
+- **Samples:** `samples/stories/` holds v1 run 3 t3 (Frosty McGurk, the owner's blind pick) and t4
+  (Soft-Touch Sammy, rubric 2.75). Both: no copied 12+ word runs, no contractions.
+- **Dec 3:** run it with Ollama on the PC (speed, GPU or CPU, names, loops), then `samples/writeup.md`.
+
 ## 2026-12-02
 
 ### Owner's read of ft t1 and ft t2
@@ -46,6 +64,25 @@ scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
 - Generation notebook: base, v1 and v2 under the new decoding. The zip is made with Python and checked
   (run 2's zip held only empty folders), and the per-story lines go to `outputs/generation_log.txt`.
 - The notebook builders now live in `notebooks/make_*_nb.py`; a test checks the notebooks match them.
+
+### Run 3 (base, v1, v2 under the windowed penalty): v2 is not better than v1
+- **Fixed:** no loops in any of the 18 stories (longest self-repeat 17 words), and no copying.
+  Each story was seen four times in v2 training, but no v2 story has a copied run of 12+ words.
+- **Not fixed:** endings. Only one story (v2 t2) has even a mild payoff. Names still mutate within a
+  story (v2 t1 "Nobody-/Somebody-/Everybody-Doing Ned", with glued words like "althoughEverybody"),
+  so a 1.1 penalty is still too strong for Runyon's repeated names, even over 256 tokens.
+- v2 t6 stopped after 247 words, opening mid-story; v2 t5 hit the cap and drifted off the premise.
+- **Owner's blind picks:** v1 for t3 and t6, v2 for t2, neither for t1, t4, t5 (twists unclear).
+- **Claude's rubric:** v1 2.38, v2 2.13 (mark 3.5). Neither meets the mark; v1 is the better adapter.
+
+### v2 training: done (2026-12-02 evening)
+- Kaggle T4, `notebooks/train.ipynb` on `runyon-training-data-v2`, 5,419 s (about 1 h 30 min).
+  30 steps per epoch, 60 in all. Peak GPU memory 11.8 GB.
+- Training loss 2.46 → 2.11 (end of epoch 1) → 2.01 (end of epoch 2).
+- **Validation loss 2.146 (epoch 1) → 2.081 (epoch 2).** Epoch 2 was best and is in the private repo
+  `runyon-qwen3-8b-lora-v2`; both epochs are also in `…-v2-epoch1` and `…-v2-epoch2`.
+- v1's validation loss (2.036) was measured on a different validation set, so the two can't be compared
+  directly. The generated stories decide between v1 and v2.
 
 ### Recommendation: the one retrain (v2), plus a decoding fix
 - **Data v2:** each whole story twice (94 examples), the 139 scene examples, and none of the 116

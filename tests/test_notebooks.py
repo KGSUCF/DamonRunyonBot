@@ -2,6 +2,7 @@
 import ast
 import importlib
 import json
+import re
 from pathlib import Path
 
 import pytest
@@ -67,6 +68,52 @@ def test_v2_names_agree_across_notebooks():
     assert gen["ADAPTERS"]["v1"] == "runyon-qwen3-8b-lora"
     assert train["DATASET"] == gen["DATASET"] == "runyon-training-data-v2"
     assert gen["EXPORT_ADAPTER"] in gen["ADAPTERS"]
+
+
+def test_export_settings_publish_v1():
+    c = config("generate_export.ipynb")
+    assert (c["GENERATE"], c["EXPORT"], c["EXPORT_ADAPTER"], c["PUBLIC"]) == (False, True, "v1", True)
+    assert c["ADAPTERS"]["v1"] == "runyon-qwen3-8b-lora" and c["GGUF_NAME"] == "runyon-qwen3-8b-gguf"
+
+
+def test_export_goes_public_only_after_q5_and_ollama_files():
+    cell = next(c for c in code_cells("generate_export.ipynb") if "push_to_hub_gguf" in c)
+    order = [cell.index(s) for s in ('create_repo(GGUF_REPO, private=True', 'quantization_method=["q5_k_m"]',
+                                     "OLLAMA_FILES.items()", 'assert any("q5_k_m"', "private=False", "EXTRA_QUANTS")]
+    assert order == sorted(order)
+    assert "load_in_4bit=True" in cell  # a 16-bit 8B model does not fit on one T4
+
+
+def test_ollama_files_in_notebook_match_repo():
+    ns = {}
+    exec(next(c for c in code_cells("generate_export.ipynb") if "OLLAMA_FILES =" in c), ns)
+    files = ns["OLLAMA_FILES"]
+    assert files["system"] == SYSTEM_PROMPT
+    for name in ("template", "params", "README.md"):
+        assert files[name] == (ROOT / "hf" / name).read_text(encoding="utf-8")
+
+
+def test_ollama_template_matches_training_prompt():
+    """Training rendered system + user, then an empty think block; the template must do the same."""
+    t = (ROOT / "hf" / "template").read_text(encoding="utf-8")
+    assert t.endswith("<|im_start|>assistant\n<think>\n\n</think>\n\n")
+    assert "<|im_start|>system\n{{ .System }}<|im_end|>\n" in t
+    assert "<|im_start|>user\n{{ .Content }}<|im_end|>\n" in t
+
+
+def test_ollama_params():
+    p = json.loads((ROOT / "hf" / "params").read_text(encoding="utf-8"))
+    assert (p["temperature"], p["top_p"], p["repeat_penalty"], p["repeat_last_n"]) == (0.8, 0.95, 1.05, 256)
+    assert p["num_predict"] + 300 <= p["num_ctx"]
+    assert "<|im_end|>" in p["stop"]
+
+
+def test_model_card_keeps_usernames_and_source_out():
+    card = (ROOT / "hf" / "README.md").read_text(encoding="utf-8")
+    assert "ollama run hf.co/<hf-user>/runyon-qwen3-8b-gguf:Q5_K_M" in card
+    for must in ("Qwen3-8B", "QLoRA", "47 Damon Runyon stories", "not included", "copyright", "misses it"):
+        assert must in card
+    assert set(re.findall(r"hf\.co/([^/\s]+)/", card)) == {"<hf-user>"}  # filled in on Kaggle
 
 
 def test_training_pushes_each_epoch_for_the_copying_fallback():

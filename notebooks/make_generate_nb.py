@@ -10,7 +10,11 @@ from pathlib import Path
 
 from scripts.prompts import SYSTEM_PROMPT
 
-SAMPLING_SRC = (Path(__file__).resolve().parents[1] / "scripts" / "sampling.py").read_text(encoding="utf-8")
+ROOT = Path(__file__).resolve().parents[1]
+SAMPLING_SRC = (ROOT / "scripts" / "sampling.py").read_text(encoding="utf-8")
+# Files Ollama reads from the Hugging Face repo, plus the model card. "<hf-user>" is filled in on Kaggle.
+OLLAMA_FILES = {name: (ROOT / "hf" / name).read_text(encoding="utf-8") for name in ("template", "params", "README.md")}
+OLLAMA_FILES["system"] = SYSTEM_PROMPT
 
 cells = []
 def md(s): cells.append({"cell_type": "markdown", "metadata": {}, "source": s.strip("\n")})
@@ -23,24 +27,27 @@ md("""
    in `ADAPTERS`. Settings are identical and each premise gets the same seed, so the comparison is
    fair. Stories are saved to `/kaggle/working/outputs/{base,v1,v2}/t*.md`, and the per-story lines
    to `outputs/generation_log.txt`; everything is zipped into `outputs.zip` at the end.
-2. **Export** (set `EXPORT = True`, in its own session): merge the chosen adapter, convert to GGUF
-   Q5_K_M and Q8_0, and upload to a **private** Hugging Face repo.
+2. **Export** (`EXPORT = True`, in its own session): merge the chosen adapter, convert to GGUF
+   Q5_K_M (then Q8_0 if disk allows), upload it with Ollama's files and the model card, and make
+   the repo **public** once the Q5_K_M file is there.
 
 **Before running:**
 - **Accelerator:** GPU T4 x2 (Unsloth does not support the P100 well).
 - **Internet:** On.
-- **Input:** your private `runyon-training-data-v2` dataset (it contains `test_premises.jsonl`).
+- **Input** (generating only): your private `runyon-training-data-v2` dataset (it contains `test_premises.jsonl`).
 - **Secret:** `HF_TOKEN`.
 """)
 code("""
 # ---- CONFIG ----
-GENERATE       = True
-EXPORT         = False           # needs ~30 GB of scratch disk; run in its own session
+GENERATE       = False           # run 3 (base, v1, v2) is done
+EXPORT         = True            # run in its own session
 BASE_MODEL     = "unsloth/Qwen3-8B"
 ADAPTERS       = {"v1": "runyon-qwen3-8b-lora",       # first training run
                   "v2": "runyon-qwen3-8b-lora-v2"}    # retrain: whole stories x2, no continuations
-EXPORT_ADAPTER = "v2"            # which adapter to export; set after scoring
+EXPORT_ADAPTER = "v1"            # run 3: v1 2.38 vs v2 2.13, and the owner's blind picks
 GGUF_NAME      = "runyon-qwen3-8b-gguf"
+PUBLIC         = True            # v1 passed the copying check; the training text is never uploaded
+EXTRA_QUANTS   = ["q8_0"]        # tried after Q5_K_M is public; skipped if it fails (disk)
 DATASET        = "runyon-training-data-v2"
 MAX_SEQ        = 12288
 TEMPERATURE    = 0.8             # run 2 used 0.7
@@ -83,10 +90,11 @@ from huggingface_hub import whoami
 HF_USER = whoami(token=HF_TOKEN)["name"]   # username comes from the token
 GGUF_REPO = f"{HF_USER}/{GGUF_NAME}"
 print("adapters:", {k: f"{HF_USER}/{v}" for k, v in ADAPTERS.items()})
-hits = glob.glob(f"/kaggle/input/**/{DATASET}/**/test_premises.jsonl", recursive=True)
-assert len(hits) == 1, f"attach the {DATASET} dataset; found {hits}"
-PREMISES = [json.loads(l) for l in open(hits[0], encoding="utf-8")]
-print(len(PREMISES), "test premises")
+if GENERATE:   # the export alone needs no dataset
+    hits = glob.glob(f"/kaggle/input/**/{DATASET}/**/test_premises.jsonl", recursive=True)
+    assert len(hits) == 1, f"attach the {DATASET} dataset; found {hits}"
+    PREMISES = [json.loads(l) for l in open(hits[0], encoding="utf-8")]
+    print(len(PREMISES), "test premises")
 """)
 code("""
 LOG = f"{OUT}/generation_log.txt"
@@ -137,23 +145,56 @@ if GENERATE:
     print(open(LOG, encoding="utf-8").read())
 """)
 md("""
-## Export to GGUF (private repo)
+## Export to GGUF (public repo for Ollama)
 
 The merged 16-bit model is about 16 GB, so the work happens in `SCRATCH`, not `/kaggle/working`.
-Set `EXPORT_ADAPTER` to the adapter that scored best, and check free disk space first.
+The repo is created **private**. It turns public only after the Q5_K_M file, Ollama's files
+(`template`, `system`, `params`) and the model card are all uploaded, so nobody sees it half-done.
+Then Q8_0 is tried; if the disk runs out, Q5_K_M is still there.
+""")
+code(f"""
+# Copied from hf/ and scripts/prompts.py (a repo test checks they match).
+OLLAMA_FILES = {OLLAMA_FILES!r}
 """)
 code("""
+def gguf_files(api):
+    return sorted(f for f in api.list_repo_files(GGUF_REPO) if f.endswith(".gguf"))
+
+
 if EXPORT:
     !df -h /kaggle/tmp /kaggle/working | cat
-    from huggingface_hub import create_repo
-    create_repo(GGUF_REPO, private=True, exist_ok=True, token=HF_TOKEN)
+    from huggingface_hub import HfApi
+    api = HfApi(token=HF_TOKEN)
+    api.create_repo(GGUF_REPO, private=True, exist_ok=True)
     adapter_repo = f"{HF_USER}/{ADAPTERS[EXPORT_ADAPTER]}"
+    # Load in 4-bit as in Unsloth's own notebooks: a 16-bit 8B model does not fit on one T4.
+    # The GGUF save merges the adapter into 16-bit weights before converting.
     model, tok = FastLanguageModel.from_pretrained(model_name=adapter_repo, max_seq_length=MAX_SEQ,
-                                                   load_in_4bit=False, token=HF_TOKEN)
+                                                   load_in_4bit=True, token=HF_TOKEN)
     os.makedirs(SCRATCH, exist_ok=True)
     os.chdir(SCRATCH)
-    model.push_to_hub_gguf(GGUF_REPO, tok, quantization_method=["q5_k_m", "q8_0"], token=HF_TOKEN)
-    print("uploaded GGUF files from", adapter_repo, "to private repo", GGUF_REPO)
+    model.push_to_hub_gguf(GGUF_REPO, tok, quantization_method=["q5_k_m"], token=HF_TOKEN)
+    for name, text in OLLAMA_FILES.items():   # after the GGUF, so our model card replaces any default one
+        api.upload_file(path_or_fileobj=text.replace("<hf-user>", HF_USER).encode("utf-8"),
+                        path_in_repo=name, repo_id=GGUF_REPO)
+    files = gguf_files(api)
+    print("GGUF files:", files)
+    assert any("q5_k_m" in f.lower() for f in files), "no Q5_K_M file uploaded; the repo stays private"
+    if PUBLIC:
+        if hasattr(api, "update_repo_settings"):
+            api.update_repo_settings(GGUF_REPO, private=False)
+        else:
+            api.update_repo_visibility(GGUF_REPO, private=False)
+    print("repo", GGUF_REPO, "is", "private" if api.model_info(GGUF_REPO).private else "PUBLIC")
+    print(f"try it: ollama run hf.co/{GGUF_REPO}:Q5_K_M")
+    for q in EXTRA_QUANTS:
+        shutil.rmtree(SCRATCH, ignore_errors=True); os.makedirs(SCRATCH); os.chdir(SCRATCH)  # free the disk
+        try:
+            model.push_to_hub_gguf(GGUF_REPO, tok, quantization_method=[q], token=HF_TOKEN)
+            print("added", q)
+        except Exception as e:
+            print(f"skipped {q}: {e!r}")
+    print("GGUF files:", gguf_files(api))
 """)
 
 

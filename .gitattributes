@@ -1,0 +1,2 @@
+# The Ollama template and model files are uploaded byte for byte: keep LF line endings.
+hf/** text eol=lf
