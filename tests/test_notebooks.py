@@ -72,8 +72,18 @@ def test_v2_names_agree_across_notebooks():
 
 def test_export_settings_publish_v1():
     c = config("generate_export.ipynb")
-    assert (c["GENERATE"], c["EXPORT"], c["EXPORT_ADAPTER"], c["PUBLIC"]) == (False, True, "v1", True)
+    assert (c["GENERATE"], c["EXPORT"], c["REPAIR"]) == (False, False, True)  # the export is done; repair it
+    assert (c["EXPORT_ADAPTER"], c["PUBLIC"]) == ("v1", True)
     assert c["ADAPTERS"]["v1"] == "runyon-qwen3-8b-lora" and c["GGUF_NAME"] == "runyon-qwen3-8b-gguf"
+
+
+def test_repair_fixes_card_before_gguf_and_uses_repo_patch():
+    src = "\n".join(code_cells("generate_export.ipynb"))
+    cell = next(c for c in code_cells("generate_export.ipynb") if "if EXPORT or REPAIR:" in c)
+    order = [cell.index(s) for s in ("OLLAMA_FILES.items()", 'delete_file("Modelfile"', "thinking_off(old)",
+                                     "assert chat_template(fixed) == new", "api.upload_file(path_or_fileobj=fixed")]
+    assert order == sorted(order)
+    assert (ROOT / "scripts" / "think_off.py").read_text(encoding="utf-8") in src
 
 
 def test_export_goes_public_only_after_q5_and_ollama_files():
@@ -142,6 +152,6 @@ def test_thinking_is_off_and_repos_private(name):
     src = "\n".join(code_cells(name))
     assert "enable_thinking=False" in src
     assert "HF_TOKEN = UserSecretsClient()" in src
-    assert "hf_" not in src  # no token pasted into a cell
+    assert not re.search(r"hf_[A-Za-z0-9]{20,}", src)  # no token pasted into a cell
     assert "whoami(token=HF_TOKEN)" in src  # HF username comes from the token, not the public code
     assert "YOUR-HF-USERNAME" not in src

@@ -3,6 +3,40 @@
 A running log of where the project stands, newest entry first. Stories and
 scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
 
+## 2026-12-03: export done; local demo with Ollama
+
+### Export
+- `runyon-qwen3-8b-gguf` is public with `Qwen3-8B.Q5_K_M.gguf` and `Qwen3-8B.Q8_0.gguf`, plus Ollama's
+  `params` and `system` files, which Ollama applied (temperature 0.8, repeat penalty 1.05 over 256
+  tokens, 12,288 context, the training system prompt).
+- **Problems found:**
+  - **Thinking was on.** Ollama (0.40.16) ignored the repo's `template` file and used the Jinja template
+    inside the GGUF (`template source: gguf_chat_template`). That template turns thinking off only when
+    asked to, so Qwen3 thinks first. Ollama has no `think` parameter (`unknown parameter 'think'`), so the
+    fix is to change the template inside the GGUF files themselves.
+  - The Q8_0 step ran after our uploads, so Unsloth's default card replaced our `README.md`, and it added
+    a `Modelfile` with other settings (temperature 0.6, no system prompt).
+
+### Thinking-off fix: tested locally, then the Kaggle repair
+- `ollama run … --think=false` (or `/set nothink`) works as a fallback: no thinking, the story starts at once.
+- **Patched GGUF, local test: passed.** A copy of the Q5_K_M file with the template patched by
+  `scripts/think_off.py` (the empty think block always added) wrote the story at once, with no thinking,
+  through both the API and `ollama run` with no flags. Ollama still lists "thinking" as a capability;
+  that is harmless.
+- **Speed on the owner's PC:** 12 tokens a second, `100% GPU` (Radeon 890M), so a 3,500-word story
+  (about 4,500 tokens) takes about 6 to 7 minutes.
+- `generate_export.ipynb` now has `REPAIR = True`. It re-uploads the card (with the `/set nothink`
+  tip) and Ollama's files, deletes Unsloth's `Modelfile`, then patches and re-uploads both GGUFs.
+
+### Local demo (owner's PC, Ollama, Q5_K_M, repeat penalty 1.05)
+- Premise t1 (the church organist and Nothing-Doing Ned).
+- **Names stayed consistent all the way through.** The lighter penalty fixed the name drift seen at 1.1
+  (run 3: "Nobody-/Somebody-/Everybody-Doing Ned").
+- **It followed the premise**, unlike v1's t1 in runs 1 and 3.
+- **The plot is weak, and there is still no signature Runyon twist at the end.**
+- This run had thinking on (the template problem above), so the model reasoned before writing,
+  which is not how it was trained. Re-test once thinking is off.
+
 ## 2026-12-02 (night): release plan
 
 The owner decided to release **v1** publicly so people can run it with Ollama, the way the

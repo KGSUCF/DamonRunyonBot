@@ -35,9 +35,14 @@ Then type a prompt in this form (premise, then length):
 Write a story in Runyon's voice. Premise: A horse player who has never won a bet in his life falls for a church singer who will not marry a gambler. Length: about 3,500 words.
 ```
 
-The repo includes Ollama's `template`, `system` and `params` files, so the chat template, the
-system prompt and the settings below are applied automatically. Thinking is off: the template
-ends every prompt with an empty `<think></think>` block, exactly as in training.
+**Thinking should be off.** The model was trained with thinking off (every prompt ends with an empty
+`<think></think>` block). If Ollama shows it "Thinking..." before the story, turn thinking off:
+
+- in the chat, type `/set nothink` before your prompt, or
+- start it with the flag: `ollama run hf.co/<hf-user>/runyon-qwen3-8b-gguf:Q5_K_M --think=false`
+- through the API, send `"think": false`.
+
+The repo's `system` and `params` files set the system prompt and the settings below automatically.
 
 | Setting | Value |
 |---|---|
@@ -47,13 +52,14 @@ ends every prompt with an empty `<think></think>` block, exactly as in training.
 | Context | 12,288 tokens |
 | Max new tokens | 9,000 (a 3,500-word story is about 4,500 tokens) |
 
-A 3,500-word story takes a few minutes on a recent GPU, and longer on integrated graphics or CPU.
+Speed: about 12 tokens a second on a laptop with a Radeon 890M, so a 3,500-word story takes
+about 6 to 7 minutes; faster on a dedicated GPU.
 
 **Files:** `Q5_K_M` (about 5.9 GB, recommended) and, where present, `Q8_0` (about 8.7 GB, slightly
 better quality). Pick one with the tag after the colon.
 
-**LM Studio:** download the GGUF, use the system prompt from the `system` file, turn thinking off,
-and set the values in the table.
+**LM Studio:** download the GGUF, use the system prompt from the `system` file, turn thinking off
+(or end your message with `/no_think`), and set the values in the table.
 
 ## How it was trained
 

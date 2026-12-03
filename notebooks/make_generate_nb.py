@@ -12,6 +12,7 @@ from scripts.prompts import SYSTEM_PROMPT
 
 ROOT = Path(__file__).resolve().parents[1]
 SAMPLING_SRC = (ROOT / "scripts" / "sampling.py").read_text(encoding="utf-8")
+THINK_OFF_SRC = (ROOT / "scripts" / "think_off.py").read_text(encoding="utf-8")
 # Files Ollama reads from the Hugging Face repo, plus the model card. "<hf-user>" is filled in on Kaggle.
 OLLAMA_FILES = {name: (ROOT / "hf" / name).read_text(encoding="utf-8") for name in ("template", "params", "README.md")}
 OLLAMA_FILES["system"] = SYSTEM_PROMPT
@@ -30,6 +31,9 @@ md("""
 2. **Export** (`EXPORT = True`, in its own session): merge the chosen adapter, convert to GGUF
    Q5_K_M (then Q8_0 if disk allows), upload it with Ollama's files and the model card, and make
    the repo **public** once the Q5_K_M file is there.
+3. **Repair** (runs after an export, or alone with `REPAIR = True`): re-upload the model card and
+   Ollama's files, delete Unsloth's `Modelfile`, and patch each GGUF's built-in chat template so
+   thinking is off by default (Ollama uses that template, not the repo's `template` file).
 
 **Before running:**
 - **Accelerator:** GPU T4 x2 (Unsloth does not support the P100 well).
@@ -40,7 +44,8 @@ md("""
 code("""
 # ---- CONFIG ----
 GENERATE       = False           # run 3 (base, v1, v2) is done
-EXPORT         = True            # run in its own session
+EXPORT         = False           # done on 2026-12-02; run in its own session
+REPAIR         = True            # card, Modelfile, thinking off inside the GGUFs (also runs after EXPORT)
 BASE_MODEL     = "unsloth/Qwen3-8B"
 ADAPTERS       = {"v1": "runyon-qwen3-8b-lora",       # first training run
                   "v2": "runyon-qwen3-8b-lora-v2"}    # retrain: whole stories x2, no continuations
@@ -195,6 +200,56 @@ if EXPORT:
         except Exception as e:
             print(f"skipped {q}: {e!r}")
     print("GGUF files:", gguf_files(api))
+""")
+md("""
+## Repair: model card, Modelfile, thinking off
+
+1. Small files first, so they are fixed even if a GGUF step fails: the model card and Ollama's files
+   are uploaded again (the Q8_0 export had replaced the card with Unsloth's default), and Unsloth's
+   `Modelfile` (temperature 0.6, no system prompt) is deleted.
+2. Each GGUF is downloaded, its chat template patched so thinking is always off, checked, and
+   uploaded under the same name. Already-patched files are skipped.
+""")
+code("# Copied verbatim from scripts/think_off.py (a repo test checks they match).\n" + THINK_OFF_SRC)
+code("""
+if EXPORT or REPAIR:
+    !pip install -q gguf
+    import subprocess, sys
+    from gguf import GGUFReader
+    from huggingface_hub import HfApi, hf_hub_download
+    api = HfApi(token=HF_TOKEN)
+
+    def chat_template(path):
+        field = GGUFReader(path).fields["tokenizer.chat_template"]
+        return bytes(field.parts[field.data[0]]).decode("utf-8")
+
+    # 1. The model card and Ollama's files; remove Unsloth's Modelfile.
+    for name, text in OLLAMA_FILES.items():
+        api.upload_file(path_or_fileobj=text.replace("<hf-user>", HF_USER).encode("utf-8"),
+                        path_in_repo=name, repo_id=GGUF_REPO)
+    if "Modelfile" in api.list_repo_files(GGUF_REPO):
+        api.delete_file("Modelfile", repo_id=GGUF_REPO)
+    print("model card restored; files now:", api.list_repo_files(GGUF_REPO))
+
+    # 2. Thinking off inside each GGUF.
+    os.makedirs(SCRATCH, exist_ok=True)
+    for name in gguf_files(api):
+        local = hf_hub_download(GGUF_REPO, name, token=HF_TOKEN, local_dir=SCRATCH)
+        old = chat_template(local)
+        new = thinking_off(old)
+        if new == old:
+            print(name, "already has thinking off"); os.remove(local); continue
+        jinja, fixed = f"{SCRATCH}/chat_template.jinja", f"{SCRATCH}/fixed.gguf"
+        with open(jinja, "w", encoding="utf-8") as f:
+            f.write(new)
+        subprocess.run([sys.executable, "-m", "gguf.scripts.gguf_new_metadata", local, fixed,
+                        "--chat-template-file", jinja, "--force"], check=True)
+        assert chat_template(fixed) == new, "patched template did not stick"
+        api.upload_file(path_or_fileobj=fixed, path_in_repo=name, repo_id=GGUF_REPO)
+        print(name, "now has thinking off")
+        os.remove(local); os.remove(fixed)
+    print("repo", GGUF_REPO, "is", "private" if api.model_info(GGUF_REPO).private else "PUBLIC")
+    print("files:", api.list_repo_files(GGUF_REPO))
 """)
 
 
