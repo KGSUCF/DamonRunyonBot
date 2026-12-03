@@ -135,8 +135,10 @@ models, even though v2 saw each story four times.
 - **It sometimes names "Damon Runyon" in the story** (here, and in run 3, where v1's t2 has a
   character greet the narrator as "Mr. Runyon" and v1's t5 calls him "Damon"). Runyon's narrator
   never names himself; the likely cause is that the system prompt names Runyon.
-- This first demo ran with thinking on (before the fix above), so its plot quality should be
-  re-checked with thinking off.
+- **Re-checked with thinking off** (after the fix above), on two new premises: a banker who wants
+  to give his money to an old lady, and the crypto-password premise. Names held in both. The
+  banker story's ending was interesting but not a solid Runyon twist, and the crypto premise was
+  again ignored. So the findings above stand with thinking off.
 
 ## 6. What I learned
 

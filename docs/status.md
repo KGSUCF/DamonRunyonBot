@@ -18,6 +18,9 @@ scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
   - The model sometimes names "Damon Runyon" in the story (locally, and in run 3 v1 t2, "Mr. Runyon";
     v1 t5 also has "Damon"). Runyon's narrator never names himself; the system prompt naming him is
     the likely cause.
+- **Re-check with thinking off** (owner): two new premises, a banker who wants to give his money to
+  an old lady and the crypto-password premise. Names held; the banker story's ending was interesting
+  but not a solid Runyon twist; the crypto premise was again ignored.
 - Model card: added a `/clear` between prompts tip. `samples/writeup.md` is complete.
 
 ## 2026-12-03: export done; local demo with Ollama
