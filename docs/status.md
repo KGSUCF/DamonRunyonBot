@@ -3,6 +3,23 @@
 A running log of where the project stands, newest entry first. Stories and
 scores stay in `eval/runs/` (git-ignored); this file only summarizes them.
 
+## 2026-12-03 (afternoon): repair done; release checked
+
+- **Kaggle repair: succeeded.** Both GGUFs patched (thinking off by default), repo PUBLIC, our model
+  card restored, and Unsloth's `Modelfile` deleted. The owner checked the card while logged out.
+- **Re-test:** after `ollama pull`, `ollama run hf.co/kstrouseUCF/runyon-qwen3-8b-gguf:Q5_K_M`
+  starts the story with no thinking.
+- The repair wrote only to the GGUF repo; the private v1/v2 adapter repos are not touched by the
+  notebook (owner to confirm in each repo's commit history).
+- Local test copies (the `runyon-nothink` Ollama model and the 5.85 GB patched file) deleted.
+- **More local-test findings** (owner), now in the write-up and model card:
+  - An anachronistic premise (a Broadway guy with crypto money who forgets his password) was ignored:
+    the story became a poker story with no crypto. The model falls back on its 1930s material.
+  - The model sometimes names "Damon Runyon" in the story (locally, and in run 3 v1 t2, "Mr. Runyon";
+    v1 t5 also has "Damon"). Runyon's narrator never names himself; the system prompt naming him is
+    the likely cause.
+- Model card: added a `/clear` between prompts tip. `samples/writeup.md` is complete.
+
 ## 2026-12-03: export done; local demo with Ollama
 
 ### Export

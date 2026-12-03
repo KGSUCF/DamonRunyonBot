@@ -42,6 +42,9 @@ Write a story in Runyon's voice. Premise: A horse player who has never won a bet
 - start it with the flag: `ollama run hf.co/<hf-user>/runyon-qwen3-8b-gguf:Q5_K_M --think=false`
 - through the API, send `"think": false`.
 
+**Type `/clear` between prompts.** Otherwise the previous story stays in the conversation and
+steers the next one (and fills the context).
+
 The repo's `system` and `params` files set the system prompt and the settings below automatically.
 
 | Setting | Value |
@@ -97,6 +100,10 @@ settings here (1.05) were chosen to keep names steadier and have not been scored
 - **It may wander from the premise** and runs long: often 5,000 to 7,000 words for a 3,500-word request.
 - **Sometimes it opens mid-story** or ends after a few hundred words. Run the prompt again.
 - **It can loop** (repeat a passage). If that happens, run it again, or raise the repeat penalty to 1.1.
+- **Modern premises are ignored.** It falls back on 1930s material: a premise about crypto money
+  became a poker story with no crypto in it.
+- **It sometimes names "Damon Runyon" as a character** (for example, someone greets the narrator as
+  "Mr. Runyon"), probably because the system prompt names him. Runyon's own narrator never names himself.
 - It writes 1930s Broadway: expect period slang and the period's attitudes.
 
 ## Training text and copyright
